@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Predict | SPECTRA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <a class="brand" href="index.html">SPECTRA<span> / ACADEMIC ANALYTICS</span></a>
+    <div>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="predict.html">Predict</a>
+    </div>
+  </nav>
+  <main>
+    <p class="eyebrow">PREDICTION MODULE</p>
+    <h1>Predict student performance</h1>
+    <section class="panel form-panel">
+      <form id="predict-form">
+        <label for="attendance_percentage">Attendance (%)</label>
+        <input id="attendance_percentage" name="attendance_percentage" type="number" min="0" max="100" step="any" required value="85">
+        <label for="previous_gpa">Previous GPA</label>
+        <input id="previous_gpa" name="previous_gpa" type="number" min="0" max="10" step="any" required value="7.5">
+        <label for="study_hours_per_day">Study hours per day</label>
+        <input id="study_hours_per_day" name="study_hours_per_day" type="number" min="0" max="24" step="any" required value="3">
+        <button class="button" type="submit">Predict score</button>
+      </form>
+      <p id="predict-error" role="alert" class="notice" hidden></p>
+      <div id="predict-result" class="result" hidden>
+        <small>Estimated exam score</small>
+        <h2 id="res-score"></h2>
+        <p id="res-band"></p>
+        <p id="res-source"></p>
+        <p id="res-range" class="notice" hidden></p>
+        <p>Estimate only; not a decision about a student's ability or eligibility.</p>
+      </div>
+    </section>
+  </main>
+  <footer>SPECTRA · Educational data mining · Research prototype (Static Live Demo)</footer>
+  <script src="data/demo-data.js"></script>
+  <script>
+    const model = window.SPECTRA_DEMO && window.SPECTRA_DEMO.model;
+    const form = document.getElementById('predict-form');
+    const errorEl = document.getElementById('predict-error');
+    const resultEl = document.getElementById('predict-result');
+
+    if (model) {
+      document.getElementById('previous_gpa').max = model.gpa_max;
+    }
+
+    function band(score, scoreMax) {
+      return score < 0.5 * scoreMax ? 'High' : score < 0.7 * scoreMax ? 'Medium' : 'Low';
+    }
+
+    function predictScore(vals) {
+      let score = model.init;
+      const lr = model.learning_rate;
+      for (const tree of model.trees) {
+        let node = 0;
+        while (tree.l[node] !== -1) {
+          node = vals[tree.f[node]] <= tree.t[node] ? tree.l[node] : tree.r[node];
+        }
+        score += lr * tree.v[node];
+      }
+      return score;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      errorEl.hidden = true;
+      resultEl.hidden = true;
+
+      if (!model) {
+        errorEl.textContent = 'Demo model data could not load.';
+        errorEl.hidden = false;
+        return;
+      }
+
+      const vals = model.features.map((key) => Number(document.getElementById(key).value));
+      const valid = vals.every((v, i) => Number.isFinite(v) && v >= 0 && v <= model.limits[i]);
+      if (!valid) {
+        errorEl.textContent = 'Inputs outside valid ranges.';
+        errorEl.hidden = false;
+        return;
+      }
+
+      const score = predictScore(vals);
+      const rounded = Math.round(score * 100) / 100;
+      const outside = model.features.filter((key, i) => {
+        const [low, high] = model.ranges[key];
+        return vals[i] < low || vals[i] > high;
+      });
+
+      document.getElementById('res-score').textContent = `${rounded} / ${model.score_max}`;
+      document.getElementById('res-band').textContent = `Illustrative concern band: ${band(score, model.score_max)}`;
+      document.getElementById('res-source').textContent = `Training source: ${model.source} (client-side Gradient Boosting demo)`;
+
+      const rangeEl = document.getElementById('res-range');
+      if (outside.length > 0) {
+        rangeEl.textContent = `Outside training range: ${outside.join(', ')}`;
+        rangeEl.hidden = false;
+      } else {
+        rangeEl.hidden = true;
+      }
+      resultEl.hidden = false;
+    });
+  </script>
+</body>
+</html>

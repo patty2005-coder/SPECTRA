@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard | SPECTRA</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <nav>
+    <a class="brand" href="index.html">SPECTRA<span> / ACADEMIC ANALYTICS</span></a>
+    <div>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="predict.html">Predict</a>
+    </div>
+  </nav>
+  <main>
+    <p class="eyebrow">ACADEMIC OVERVIEW</p>
+    <h1>Student analytics</h1>
+    <p id="source-line">Loading dataset summary...</p>
+    <section class="grid metrics" id="metrics-grid"></section>
+    <h2>Observed score bands</h2>
+    <p>Illustrative support categories, not validated risk probabilities.</p>
+    <section class="grid three" id="bands-grid"></section>
+    <section class="panel">
+      <h2>Exam score distribution</h2>
+      <div class="chart-area"><canvas id="scoreChart"></canvas></div>
+    </section>
+    <section class="panel">
+      <h2>Study hours vs marks</h2>
+      <p>First 100 valid records · Numeric axes</p>
+      <div class="chart-area"><canvas id="lineChart"></canvas></div>
+    </section>
+    <p id="chart-error" role="alert"></p>
+  </main>
+  <footer>SPECTRA · Educational data mining · Research prototype (Static Live Demo)</footer>
+  <script src="data/demo-data.js"></script>
+  <script>
+    const s = window.SPECTRA_DEMO && window.SPECTRA_DEMO.summary;
+    if (!s) {
+      document.getElementById('chart-error').textContent = 'Demo data could not load.';
+    } else {
+      const syntheticNote = s.source === 'sample_data.csv' ? ' · Synthetic demonstration data' : '';
+      document.getElementById('source-line').textContent = `Source: ${s.source} · Valid records only${syntheticNote}`;
+
+      const metrics = [
+        ['Total records', s.total],
+        ['Average exam score', s.avg_score],
+        ['Average GPA', s.avg_gpa],
+        ['Average attendance', `${s.avg_attendance}%`],
+        ['Average study hours/day', s.avg_study]
+      ];
+      const metricsGrid = document.getElementById('metrics-grid');
+      metrics.forEach(([label, value]) => {
+        const card = document.createElement('article');
+        const small = document.createElement('small');
+        small.textContent = label;
+        const h2 = document.createElement('h2');
+        h2.textContent = value;
+        card.append(small, h2);
+        metricsGrid.appendChild(card);
+      });
+
+      const bandsGrid = document.getElementById('bands-grid');
+      ['High', 'Medium', 'Low'].forEach((name) => {
+        const card = document.createElement('article');
+        card.className = name.toLowerCase();
+        const small = document.createElement('small');
+        small.textContent = `${name} concern`;
+        const h2 = document.createElement('h2');
+        h2.textContent = s.bands[name] ?? 0;
+        card.append(small, h2);
+        bandsGrid.appendChild(card);
+      });
+
+      if (typeof Chart === 'undefined') {
+        document.getElementById('chart-error').textContent = 'Chart.js could not load. Check your internet connection.';
+      } else {
+        const base = { responsive: true, maintainAspectRatio: false };
+        new Chart(document.getElementById('scoreChart'), {
+          type: 'bar',
+          data: {
+            labels: s.labels,
+            datasets: [{ label: 'Records', data: s.values, backgroundColor: '#6366f1', borderRadius: 5 }]
+          },
+          options: {
+            ...base,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: 'Records' } },
+              x: { title: { display: true, text: 'Exam score band' } }
+            }
+          }
+        });
+        new Chart(document.getElementById('lineChart'), {
+          type: 'scatter',
+          data: {
+            datasets: [{ label: 'Exam score', data: s.points, backgroundColor: '#6366f1', pointRadius: 4 }]
+          },
+          options: {
+            ...base,
+            scales: {
+              x: { type: 'linear', min: 0, title: { display: true, text: 'Study hours per day' } },
+              y: { min: 0, max: s.score_max, title: { display: true, text: 'Exam score' } }
+            }
+          }
+        });
+      }
+    }
+  </script>
+</body>
+</html>
